@@ -1,0 +1,1088 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>ShotPolish — 把截图变好看 · Make screenshots beautiful</title>
+<meta name="description" content="Drag in a screenshot, get a beautiful one. Gradients, rounded corners, window frames, multi-shot stacking. 100% in your browser — no upload, no signup, no build step. Single HTML file." />
+<meta name="theme-color" content="#0a0b0f" />
+<meta property="og:title" content="ShotPolish — 把截图变好看" />
+<meta property="og:description" content="单文件、零依赖、完全本地的截图美化工具。粘贴即用，导出高清图。" />
+<meta property="og:type" content="website" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%236EE7FF'/%3E%3Cstop offset='1' stop-color='%23A78BFA'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Crect x='14' y='18' width='36' height='28' rx='6' fill='%230a0b0f' opacity='.85'/%3E%3Ccircle cx='21' cy='24' r='2' fill='%23fff' opacity='.7'/%3E%3C/svg%3E" />
+<style>
+  *,*::before,*::after{box-sizing:border-box}
+  :root{
+    --bg:#0a0b0f;
+    --bg-2:#0e1016;
+    --panel:rgba(255,255,255,.035);
+    --panel-2:rgba(255,255,255,.06);
+    --line:rgba(255,255,255,.08);
+    --line-strong:rgba(255,255,255,.14);
+    --txt:#eef0f6;
+    --txt-2:#9aa1b2;
+    --txt-3:#6b7285;
+    --accent:#8b7bff;
+    --accent-2:#5ee0ff;
+    --radius:14px;
+    --font:-apple-system,BlinkMacSystemFont,"Segoe UI","Inter","Helvetica Neue","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  }
+  html,body{height:100%}
+  body{
+    margin:0;font-family:var(--font);color:var(--txt);background:var(--bg);
+    -webkit-font-smoothing:antialiased;overflow:hidden;
+  }
+  body::before{
+    content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+    background:
+      radial-gradient(900px 520px at 12% -8%, rgba(110,231,255,.10), transparent 62%),
+      radial-gradient(760px 480px at 92% 0%, rgba(167,139,250,.13), transparent 60%),
+      radial-gradient(700px 600px at 50% 120%, rgba(139,123,255,.08), transparent 60%);
+  }
+  .app-shell{position:relative;z-index:1;height:100%;display:flex;flex-direction:column}
+
+  /* ---------- header ---------- */
+  header.top{
+    display:flex;align-items:center;justify-content:space-between;gap:16px;
+    padding:14px 20px;border-bottom:1px solid var(--line);flex:0 0 auto;
+    backdrop-filter:blur(12px);
+  }
+  .brand{display:flex;align-items:center;gap:11px;min-width:0}
+  .logo{
+    width:34px;height:34px;border-radius:10px;flex:0 0 auto;
+    background:linear-gradient(135deg,var(--accent-2),var(--accent));
+    position:relative;box-shadow:0 6px 20px rgba(139,123,255,.35);
+  }
+  .logo::after{
+    content:"";position:absolute;inset:8px 7px 7px 7px;border-radius:3px;
+    background:#0a0b0f;opacity:.88;
+  }
+  .logo::before{
+    content:"";position:absolute;width:3px;height:3px;border-radius:50%;
+    background:#fff;opacity:.65;left:12px;top:12px;z-index:2;
+  }
+  .brand h1{font-size:15px;margin:0;font-weight:650;letter-spacing:-.01em;line-height:1.2}
+  .brand p{margin:1px 0 0;font-size:11.5px;color:var(--txt-3);line-height:1.2}
+  .top-actions{display:flex;align-items:center;gap:8px;flex:0 0 auto}
+  .btn{
+    font:inherit;font-size:12.5px;color:var(--txt-2);background:var(--panel);
+    border:1px solid var(--line);border-radius:9px;padding:7px 12px;cursor:pointer;
+    transition:.16s ease;white-space:nowrap;text-decoration:none;display:inline-flex;align-items:center;gap:6px;
+  }
+  .btn:hover{color:var(--txt);background:var(--panel-2);border-color:var(--line-strong)}
+  .btn:active{transform:translateY(1px)}
+  .btn.star:hover{color:#ffd479;border-color:rgba(255,212,121,.35)}
+  .btn.primary{
+    color:#fff;border:none;
+    background:linear-gradient(135deg,#7c6cff,#a78bfa);
+    box-shadow:0 4px 18px rgba(124,108,255,.35);
+  }
+  .btn.primary:hover{filter:brightness(1.08)}
+  .btn[disabled]{opacity:.4;pointer-events:none}
+
+  /* ---------- layout ---------- */
+  main.app{
+    flex:1 1 auto;min-height:0;display:grid;
+    grid-template-columns:minmax(0,1fr) 336px;
+  }
+
+  /* ---------- stage ---------- */
+  .stage{
+    position:relative;min-width:0;min-height:0;display:flex;flex-direction:column;
+    padding:18px 18px 0;
+  }
+  .stage-inner{
+    flex:1 1 auto;min-height:0;display:flex;align-items:center;justify-content:center;
+    position:relative;border-radius:18px;
+    background:
+      linear-gradient(0deg,rgba(255,255,255,.012),rgba(255,255,255,.012)),
+      repeating-conic-gradient(from 0deg,rgba(255,255,255,.022) 0% 25%,transparent 0% 50%) 0 0/22px 22px;
+    border:1px solid var(--line);
+    overflow:hidden;
+  }
+  #canvas{max-width:calc(100% - 36px);max-height:calc(100% - 36px);display:none;
+    border-radius:6px;box-shadow:0 24px 60px -18px rgba(0,0,0,.75);
+  }
+  #canvas.show{display:block}
+  .empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:14px;text-align:center;padding:30px;transition:.2s}
+  .empty.hide{opacity:0;pointer-events:none}
+  .drop-icon{
+    width:64px;height:64px;border-radius:18px;display:grid;place-items:center;
+    background:linear-gradient(135deg,rgba(110,231,255,.14),rgba(167,139,250,.14));
+    border:1px solid rgba(167,139,250,.28);color:#c9c2ff;
+  }
+  .empty h2{margin:2px 0 0;font-size:17px;font-weight:600;letter-spacing:-.01em}
+  .empty p{margin:0;font-size:12.5px;color:var(--txt-3);line-height:1.6;max-width:340px}
+  kbd{
+    font:inherit;font-size:11.5px;padding:2px 6px;border-radius:5px;background:rgba(255,255,255,.08);
+    border:1px solid rgba(255,255,255,.12);border-bottom-width:2px;color:var(--txt);
+  }
+  .drop-hint{font-size:11.5px;color:var(--txt-3);margin-top:2px}
+  .cta{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center}
+
+  /* thumbs */
+  .thumbs{flex:0 0 auto;display:flex;gap:8px;padding:12px 2px 14px;overflow-x:auto;min-height:0}
+  .thumbs:empty{display:none}
+  .thumb{position:relative;flex:0 0 auto;height:52px;border-radius:8px;overflow:hidden;
+    border:1px solid var(--line);background:#000;cursor:pointer;transition:.15s}
+  .thumb:hover{border-color:var(--line-strong);transform:translateY(-1px)}
+  .thumb img{height:100%;width:auto;display:block;object-fit:cover}
+  .thumb button{
+    position:absolute;top:2px;right:2px;width:16px;height:16px;border-radius:50%;border:none;
+    background:rgba(0,0,0,.72);color:#fff;font-size:10px;line-height:1;cursor:pointer;
+    display:grid;place-items:center;opacity:0;transition:.15s
+  }
+  .thumb:hover button{opacity:1}
+  .thumb .idx{position:absolute;left:3px;bottom:2px;font-size:9px;color:#fff;background:rgba(0,0,0,.6);
+    border-radius:4px;padding:0 4px;line-height:14px}
+
+  /* ---------- panel ---------- */
+  .panel{
+    border-left:1px solid var(--line);overflow-y:auto;overscroll-behavior:contain;
+    padding:14px 16px 0;background:linear-gradient(180deg,rgba(255,255,255,.018),transparent 220px);
+    display:flex;flex-direction:column;gap:13px;
+  }
+  .panel::-webkit-scrollbar{width:8px}
+  .panel::-webkit-scrollbar-thumb{background:rgba(255,255,255,.1);border-radius:4px}
+  .panel::-webkit-scrollbar-track{background:transparent}
+
+  .group{display:flex;flex-direction:column;gap:9px}
+  .gtitle{display:flex;align-items:center;justify-content:space-between;font-size:11px;
+    letter-spacing:.04em;text-transform:uppercase;color:var(--txt-3);font-weight:600}
+  .gtitle span.val{font-variant-numeric:tabular-nums;color:var(--txt-2);letter-spacing:0;text-transform:none;font-weight:500}
+
+  .swatches{display:grid;grid-template-columns:repeat(7,1fr);gap:7px}
+  .sw{aspect-ratio:1;border-radius:8px;border:1px solid rgba(255,255,255,.1);cursor:pointer;
+    position:relative;transition:.15s;padding:0}
+  .sw:hover{transform:scale(1.08)}
+  .sw.active{box-shadow:0 0 0 2px var(--bg),0 0 0 4px #a78bfa}
+  .sw.solid{border-color:rgba(255,255,255,.16)}
+
+  input[type=range]{
+    -webkit-appearance:none;appearance:none;width:100%;height:22px;background:transparent;cursor:pointer;margin:0
+  }
+  input[type=range]::-webkit-slider-runnable-track{
+    height:4px;border-radius:99px;background:rgba(255,255,255,.11)
+  }
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:#fff;
+    margin-top:-5px;box-shadow:0 1px 6px rgba(0,0,0,.5);transition:.12s
+  }
+  input[type=range]:hover::-webkit-slider-thumb{transform:scale(1.12)}
+  input[type=range]::-moz-range-track{height:4px;border-radius:99px;background:rgba(255,255,255,.11)}
+  input[type=range]::-moz-range-thumb{width:14px;height:14px;border:none;border-radius:50%;background:#fff}
+
+  .seg{display:flex;gap:4px;background:rgba(0,0,0,.28);padding:3px;border-radius:9px;border:1px solid var(--line)}
+  .seg button{
+    flex:1;font:inherit;font-size:11.5px;padding:6px 4px;border-radius:6px;border:none;
+    background:transparent;color:var(--txt-3);cursor:pointer;transition:.15s;white-space:nowrap
+  }
+  .seg button:hover{color:var(--txt-2)}
+  .seg button.active{background:rgba(255,255,255,.1);color:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+
+  .toggle-row{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12.5px;color:var(--txt-2);cursor:pointer;user-select:none}
+  .switch{position:relative;width:36px;height:20px;border-radius:99px;background:rgba(255,255,255,.12);flex:0 0 auto;transition:.2s}
+  .switch::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:.2s}
+  input[type=checkbox]{position:absolute;opacity:0;width:1px;height:1px;margin:0;pointer-events:none}
+  input:focus-visible + .switch{box-shadow:0 0 0 3px rgba(167,139,250,.4)}
+  input:checked + .switch{background:linear-gradient(135deg,#7c6cff,#a78bfa)}
+  input:checked + .switch::after{transform:translateX(16px)}
+
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .btn.full{width:100%;justify-content:center;padding:10px 12px;font-size:13px}
+  .hint{font-size:11px;color:var(--txt-3);line-height:1.55}
+
+  .panel-foot{
+    position:sticky;bottom:0;margin-top:auto;padding:12px 0 14px;
+    border-top:1px solid var(--line);display:flex;flex-direction:column;gap:8px;
+    background:linear-gradient(180deg,rgba(10,11,15,.86),rgba(10,11,15,.98) 40%);
+    backdrop-filter:blur(8px);
+  }
+  .kbd-list{display:flex;flex-wrap:wrap;gap:6px 10px;font-size:11px;color:var(--txt-3)}
+  .kbd-list b{color:var(--txt-2);font-weight:500}
+
+  /* toast */
+  #toast{
+    position:fixed;left:50%;bottom:26px;transform:translate(-50%,16px);z-index:60;
+    background:rgba(20,22,30,.94);border:1px solid var(--line-strong);color:var(--txt);
+    font-size:12.5px;padding:9px 15px;border-radius:10px;opacity:0;pointer-events:none;
+    transition:.22s;backdrop-filter:blur(10px);box-shadow:0 10px 30px rgba(0,0,0,.5)
+  }
+  #toast.show{opacity:1;transform:translate(-50%,0)}
+
+  .drag-over .stage-inner{border-color:rgba(167,139,250,.6);background:rgba(167,139,250,.06)}
+
+  @media (max-width:900px){
+    body{overflow:auto}
+    .app-shell{height:auto;min-height:100%}
+    main.app{grid-template-columns:1fr;grid-template-rows:auto auto}
+    .stage{padding:12px 12px 0;height:auto;min-height:0}
+    .stage-inner{min-height:300px;max-height:56vh}
+    .panel{border-left:none;border-top:1px solid var(--line);max-height:none;
+      overflow:visible;padding:16px 16px 24px}
+    .panel-foot{position:static;background:none;backdrop-filter:none;padding:14px 0 0;margin-top:6px}
+    .swatches{grid-template-columns:repeat(7,1fr)}
+    .brand p{display:none}
+    header.top{padding:12px 14px}
+    .top-actions .btn{font-size:12px;padding:6px 10px}
+  }
+</style>
+</head>
+<body>
+<div class="app-shell">
+
+  <header class="top">
+    <div class="brand">
+      <div class="logo"></div>
+      <div>
+        <h1>ShotPolish</h1>
+        <p data-i18n="tagline">把截图变好看 · 单文件 · 不上传</p>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button class="btn primary" id="dlTop"><span data-i18n="download">下载</span></button>
+      <a class="btn star" id="repoLink" href="https://github.com/Chasen2040/shotpolish" target="_blank" rel="noopener" title="GitHub">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5C5.7.5.5 5.7.5 12c0 5.1 3.3 9.4 7.9 10.9.6.1.8-.2.8-.6v-2.2c-3.2.7-3.9-1.4-3.9-1.4-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.1.1 1.7 1.2 1.7 1.2 1 1.7 2.7 1.2 3.4.9.1-.8.4-1.2.7-1.5-2.6-.3-5.3-1.3-5.3-5.7 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.3 1.2.9-.3 1.9-.4 2.9-.4s2 .1 2.9.4C17.4 4.2 18.4 4.5 18.4 4.5c.6 1.6.2 2.8.1 3.1.8.8 1.2 1.8 1.2 3.1 0 4.4-2.7 5.4-5.3 5.7.4.4.8 1.1.8 2.2v3.3c0 .4.2.7.8.6 4.6-1.5 7.9-5.8 7.9-10.9C23.5 5.7 18.3.5 12 .5z"/></svg>
+        <span data-i18n="star">Star</span>
+      </a>
+      <button class="btn" id="langBtn">EN</button>
+    </div>
+  </header>
+
+  <main class="app">
+    <section class="stage" id="stage">
+      <div class="stage-inner" id="stageInner">
+        <div class="empty" id="empty">
+          <div class="drop-icon">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/>
+              <path d="M21 15l-4.5-4.5L7 20"/>
+            </svg>
+          </div>
+          <h2 data-i18n="emptyTitle">粘贴一张截图，立刻变好看</h2>
+          <p data-i18n="emptyDesc">支持 <kbd>Ctrl</kbd>+<kbd>V</kbd> 粘贴、拖入文件、或点击选择。可一次放多张，自动竖向拼接。</p>
+          <div class="cta">
+            <button class="btn primary" id="pickBtn" data-i18n="pick">选择图片</button>
+            <button class="btn" id="demoBtn" data-i18n="demo">看看示例</button>
+          </div>
+          <div class="drop-hint" data-i18n="emptyHint">不上传、不注册、断网也能用</div>
+        </div>
+        <canvas id="canvas"></canvas>
+      </div>
+      <div class="thumbs" id="thumbs"></div>
+    </section>
+
+    <aside class="panel" id="panel">
+
+      <div class="group">
+        <div class="gtitle"><span data-i18n="bg">背景</span>
+          <span class="val" id="sizeChip">—</span>
+        </div>
+        <div class="swatches" id="swatches"></div>
+        <button class="btn" id="matchBtn" style="justify-content:center">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M18.4 5.6l-2.8 2.8M8.4 15.6l-2.8 2.8"/></svg>
+          <span data-i18n="match">从图片取色</span></button>
+        <div>
+          <div class="gtitle" style="margin-bottom:2px"><span data-i18n="angle">角度</span><span class="val" id="angleVal">135°</span></div>
+          <input type="range" id="angle" min="0" max="360" value="135" step="5">
+        </div>
+      </div>
+
+      <div class="group">
+        <div class="gtitle"><span data-i18n="pad">内边距</span><span class="val" id="padVal">72</span></div>
+        <input type="range" id="pad" min="0" max="200" value="72" step="2">
+        <div class="gtitle"><span data-i18n="radius">圆角</span><span class="val" id="radiusVal">18</span></div>
+        <input type="range" id="radius" min="0" max="56" value="18" step="1">
+        <div class="gtitle"><span data-i18n="shadow">阴影</span><span class="val" id="shadowVal">45</span></div>
+        <input type="range" id="shadow" min="0" max="100" value="45" step="1">
+        <div class="gtitle"><span data-i18n="gap">间距</span><span class="val" id="gapVal">24</span></div>
+        <input type="range" id="gap" min="0" max="96" value="24" step="2">
+      </div>
+
+      <div class="group">
+        <div class="gtitle"><span data-i18n="ratio">画幅比例</span></div>
+        <div class="seg" id="ratioSeg">
+          <button data-ratio="auto" class="active" data-i18n="auto">自动</button>
+          <button data-ratio="1">1:1</button>
+          <button data-ratio="0.75">3:4</button>
+          <button data-ratio="0.8">4:5</button>
+          <button data-ratio="1.7778">16:9</button>
+          <button data-ratio="0.5625">9:16</button>
+        </div>
+      </div>
+
+      <div class="group">
+        <label class="toggle-row"><span data-i18n="chrome">窗口栏（三个圆点）</span>
+          <input type="checkbox" id="chrome" checked><span class="switch"></span></label>
+        <label class="toggle-row"><span data-i18n="grain">颗粒质感</span>
+          <input type="checkbox" id="grain"><span class="switch"></span></label>
+        <label class="toggle-row"><span data-i18n="watermark">角落水印</span>
+          <input type="checkbox" id="watermark" checked><span class="switch"></span></label>
+      </div>
+
+      <div class="group">
+        <div class="gtitle"><span data-i18n="width">导出宽度</span></div>
+        <div class="seg" id="widthSeg">
+          <button data-w="1200">1200</button>
+          <button data-w="1600" class="active">1600</button>
+          <button data-w="2400">2400</button>
+        </div>
+        <div class="gtitle"><span data-i18n="format">格式</span></div>
+        <div class="seg" id="formatSeg">
+          <button data-f="png" class="active">PNG</button>
+          <button data-f="jpeg">JPEG</button>
+          <button data-f="webp">WebP</button>
+        </div>
+      </div>
+
+      <div class="panel-foot">
+        <div class="row2">
+          <button class="btn full" id="copyBtn" data-i18n="copy">复制图片</button>
+          <button class="btn full primary" id="dlBtn" data-i18n="download">下载</button>
+        </div>
+        <button class="btn full" id="resetBtn" data-i18n="reset">重置全部设置</button>
+      </div>
+    </aside>
+  </main>
+</div>
+
+<input type="file" id="file" accept="image/*" multiple hidden>
+<div id="toast"></div>
+
+<script>
+(() => {
+  "use strict";
+
+  /* ---------------- i18n ---------------- */
+  const I18N = {
+    zh: {
+      tagline:"把截图变好看 · 单文件 · 不上传", star:"Star",
+      emptyTitle:"粘贴一张截图，立刻变好看",
+      emptyDesc:'支持 <kbd>Ctrl</kbd>+<kbd>V</kbd> 粘贴、拖入文件、或点击选择。可一次放多张，自动竖向拼接。',
+      pick:"选择图片", emptyHint:"不上传、不注册、断网也能用", demo:"看看示例",
+      bg:"背景", match:"从图片取色", angle:"角度",
+      pad:"内边距", radius:"圆角", shadow:"阴影", gap:"间距",
+      ratio:"画幅比例", auto:"自动", chrome:"窗口栏（三个圆点）", grain:"颗粒质感",
+      watermark:"角落水印", width:"导出宽度", format:"格式",
+      copy:"复制图片", download:"下载", reset:"重置全部设置",
+      k1:"粘贴", k2:"保存", k3:"切比例",
+      copied:"已复制到剪贴板", copyFail:"复制失败，请用「下载」",
+      exported:"已保存", tooBig:"最多同时处理 6 张图片",
+      notImage:"只支持图片文件", empty:"先放一张截图进来"
+    },
+    en: {
+      tagline:"Beautiful screenshots, one HTML file, no upload", star:"Star",
+      emptyTitle:"Paste a screenshot. Watch it get pretty.",
+      emptyDesc:'Paste with <kbd>Ctrl</kbd>+<kbd>V</kbd>, drop a file, or click to pick. Multiple shots stack automatically.',
+      pick:"Choose image", emptyHint:"No upload · No signup · Works offline", demo:"See an example",
+      bg:"Background", match:"Pick from image", angle:"Angle",
+      pad:"Padding", radius:"Radius", shadow:"Shadow", gap:"Gap",
+      ratio:"Aspect", auto:"Auto", chrome:"Window bar", grain:"Grain",
+      watermark:"Corner mark", width:"Export width", format:"Format",
+      copy:"Copy", download:"Download", reset:"Reset everything",
+      k1:"paste", k2:"save", k3:"ratio",
+      copied:"Copied to clipboard", copyFail:"Copy failed — use Download",
+      exported:"Saved", tooBig:"6 images max at a time",
+      notImage:"Images only", empty:"Add a screenshot first"
+    }
+  };
+  let lang = (navigator.language || "zh").toLowerCase().startsWith("zh") ? "zh" : "en";
+
+  function applyLang(){
+    const d = I18N[lang];
+    document.documentElement.lang = lang === "zh" ? "zh-CN" : "en";
+    document.querySelectorAll("[data-i18n]").forEach(el => {
+      const k = el.dataset.i18n;
+      if (d[k] !== undefined) el.innerHTML = d[k];
+    });
+    document.getElementById("langBtn").textContent = lang === "zh" ? "EN" : "中";
+  }
+
+  /* ---------------- state ---------------- */
+  const PRESETS = [
+    { id:"aurora", stops:["#6EE7FF","#A78BFA"], angle:135 },
+    { id:"vibe",   stops:["#FC5C7D","#6A82FB"], angle:135 },
+    { id:"ocean",  stops:["#2193B0","#6DD5ED"], angle:135 },
+    { id:"mint",   stops:["#43E97B","#38F9D7"], angle:135 },
+    { id:"sunset", stops:["#FF9A8B","#FF6A88","#FF99AC"], angle:135 },
+    { id:"grape",  stops:["#C471ED","#F64F59"], angle:135 },
+    { id:"lemon",  stops:["#F7971E","#FFD200"], angle:135 },
+    { id:"rose",   stops:["#F857A6","#FF5858"], angle:135 },
+    { id:"sky",    stops:["#56CCF2","#2F80ED"], angle:135 },
+    { id:"moss",   stops:["#134E5E","#71B280"], angle:135 },
+    { id:"ink",    stops:["#0F2027","#203A43","#2C5364"], angle:160 },
+    { id:"night",  stops:["#232526","#414345"], angle:135 },
+    { id:"paper",  stops:["#FDFBFB","#EBEDEE"], angle:135 },
+    { id:"snow",   stops:["#FFFFFF","#F1F3F6"], angle:135 }
+  ];
+
+  const state = {
+    images: [],
+    bg: { stops:["#6EE7FF","#A78BFA"], angle:135, preset:"aurora" },
+    pad:72, radius:18, shadow:45, gap:24,
+    ratio:"auto", outWidth:1600, format:"png", quality:0.92,
+    chrome:true, grain:false, watermark:true
+  };
+
+  const $ = s => document.querySelector(s);
+  const canvas = $("#canvas");
+  const ctx = canvas.getContext("2d");
+  const stageInner = $("#stageInner");
+  const emptyEl = $("#empty");
+  const thumbsEl = $("#thumbs");
+  const sizeChip = $("#sizeChip");
+
+  /* ---------------- helpers ---------------- */
+  function rr(c, x, y, w, h, r){
+    r = Math.max(0, Math.min(r, Math.min(w, h) / 2));
+    c.beginPath();
+    c.moveTo(x + r, y);
+    c.arcTo(x + w, y, x + w, y + h, r);
+    c.arcTo(x + w, y + h, x, y + h, r);
+    c.arcTo(x, y + h, x, y, r);
+    c.arcTo(x, y, x + w, y, r);
+    c.closePath();
+  }
+
+  const probe = document.createElement("canvas");
+  probe.width = probe.height = 1;
+  const probeCtx = probe.getContext("2d", { willReadFrequently:true });
+  function colorLum(css){
+    probeCtx.clearRect(0, 0, 1, 1);
+    probeCtx.fillStyle = "#000";
+    probeCtx.fillStyle = css;
+    probeCtx.fillRect(0, 0, 1, 1);
+    const d = probeCtx.getImageData(0, 0, 1, 1).data;
+    return (0.2126*d[0] + 0.7152*d[1] + 0.0722*d[2]) / 255;
+  }
+
+  function gradientFor(c, w, h){
+    const { stops, angle } = state.bg;
+    const a = (angle - 90) * Math.PI / 180;
+    const cx = w / 2, cy = h / 2;
+    const len = Math.abs(w * Math.cos(a)) + Math.abs(h * Math.sin(a));
+    const dx = Math.cos(a) * len / 2, dy = Math.sin(a) * len / 2;
+    const g = c.createLinearGradient(cx - dx, cy - dy, cx + dx, cy + dy);
+    stops.forEach((col, i) => g.addColorStop(stops.length === 1 ? 0 : i / (stops.length - 1), col));
+    return g;
+  }
+
+  let noisePattern = null;
+  function getNoise(c){
+    if (noisePattern) return noisePattern;
+    const n = document.createElement("canvas");
+    n.width = n.height = 140;
+    const nc = n.getContext("2d");
+    const data = nc.createImageData(140, 140);
+    for (let i = 0; i < data.data.length; i += 4){
+      const v = 120 + Math.random() * 135;
+      data.data[i] = data.data[i+1] = data.data[i+2] = v;
+      data.data[i+3] = 255;
+    }
+    nc.putImageData(data, 0, 0);
+    noisePattern = c.createPattern(n, "repeat");
+    return noisePattern;
+  }
+
+  function toast(msg){
+    const t = $("#toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => t.classList.remove("show"), 1900);
+  }
+
+  /* ---------------- image intake ---------------- */
+  function loadImage(file){
+    return new Promise((res, rej) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => res(img);
+      img.onerror = () => { URL.revokeObjectURL(url); rej(new Error("decode failed")); };
+      img.src = url;
+    });
+  }
+
+  // sample downscaled pixels: average luminance + dominant saturated hue
+  function analyze(img){
+    const S = 48;
+    const c = document.createElement("canvas");
+    c.width = S; c.height = S;
+    const x = c.getContext("2d", { willReadFrequently:true });
+    x.drawImage(img, 0, 0, S, S);
+    const d = x.getImageData(0, 0, S, S).data;
+
+    let lum = 0, n = 0;
+    const hueBins = new Array(24).fill(0);
+    for (let i = 0; i < d.length; i += 4){
+      const r = d[i]/255, g = d[i+1]/255, b = d[i+2]/255;
+      lum += 0.2126*r + 0.7152*g + 0.0722*b; n++;
+      const mx = Math.max(r,g,b), mn = Math.min(r,g,b);
+      const l = (mx+mn)/2, s = mx === mn ? 0 : (l > .5 ? (mx-mn)/(2-mx-mn) : (mx-mn)/(mx+mn));
+      if (s > 0.25 && l > 0.12 && l < 0.94){
+        let hh;
+        if (mx === r) hh = ((g-b)/(mx-mn)) % 6;
+        else if (mx === g) hh = (b-r)/(mx-mn) + 2;
+        else hh = (r-g)/(mx-mn) + 4;
+        hh = (hh * 60 + 360) % 360;
+        hueBins[Math.floor(hh / 15) % 24] += s;
+      }
+    }
+    let best = 0, bestV = 0;
+    hueBins.forEach((v, i) => { if (v > bestV){ bestV = v; best = i; } });
+    const hue = bestV > 0 ? best * 15 + 7 : 220;
+    return { lum: lum / Math.max(1, n), hue, hasHue: bestV > 0 };
+  }
+
+  function makeThumb(img){
+    const w = 200, h = Math.max(1, Math.round(w * img.naturalHeight / img.naturalWidth));
+    const c = document.createElement("canvas");
+    c.width = w; c.height = h;
+    const x = c.getContext("2d");
+    x.imageSmoothingQuality = "high";
+    x.drawImage(img, 0, 0, w, h);
+    return c.toDataURL("image/jpeg", 0.72);
+  }
+
+  async function addFiles(fileList){
+    const files = Array.from(fileList).filter(f => f.type.startsWith("image/"));
+    if (!files.length){ toast(I18N[lang].notImage); return; }
+    let added = 0;
+    for (const f of files){
+      if (state.images.length >= 6){ toast(I18N[lang].tooBig); break; }
+      try{
+        const img = await loadImage(f);
+        const meta = analyze(img);
+        state.images.push({ img, w:img.naturalWidth, h:img.naturalHeight, ...meta, name:f.name, thumb:makeThumb(img) });
+        added++;
+      }catch(e){ /* skip */ }
+    }
+    if (added) draw();
+  }
+
+
+  /* 内置示例：纯代码画一张"产品截图"，无需任何外部图片资源 */
+  function makeDemo(){
+    const W = 1180, H = 740, ACC = "#6d5efc";
+    const c = document.createElement("canvas");
+    c.width = W; c.height = H;
+    const x = c.getContext("2d");
+    const SANS = '-apple-system,"Segoe UI",Roboto,"PingFang SC",sans-serif';
+    const text = (t, px, py, size, color, weight) => {
+      x.font = (weight || 400) + " " + size + "px " + SANS;
+      x.fillStyle = color; x.fillText(t, px, py);
+    };
+    const card = (px, py, w, h, r) => {
+      rr(x, px, py, w, h, r);
+      x.fillStyle = "#fcfdff"; x.fill();
+      x.strokeStyle = "#edeff4"; x.lineWidth = 1; x.stroke();
+    };
+
+    x.fillStyle = "#fff"; x.fillRect(0, 0, W, H);
+
+    // top bar
+    x.fillStyle = "#f8f9fb"; x.fillRect(0, 0, W, 58);
+    x.fillStyle = "#e8ebf0"; x.fillRect(0, 57, W, 1);
+    x.fillStyle = ACC; rr(x, 24, 18, 22, 22, 7); x.fill();
+    x.fillStyle = "#fff"; x.fillRect(30, 24, 10, 2.4); x.fillRect(30, 29, 7, 2.4); x.fillRect(30, 34, 5, 2.4);
+    text("Acme", 56, 36, 15, "#111827", 650);
+    text("Overview", 300, 36, 13, "#6b7280");
+
+    // sidebar
+    x.fillStyle = "#fafbfc"; x.fillRect(0, 58, 232, H - 58);
+    x.fillStyle = "#eaecf1"; x.fillRect(231, 58, 1, H - 58);
+    const nav = ["Overview", "Sessions", "Revenue", "Customers", "Reports"];
+    nav.forEach((n, i) => {
+      const y = 86 + i * 42;
+      if (i === 2){ x.fillStyle = "#eceaff"; rr(x, 14, y, 204, 32, 8); x.fill(); }
+      x.fillStyle = i === 2 ? ACC : "#c3c8d4";
+      rr(x, 28, y + 11, 10, 10, 3); x.fill();
+      text(n, 48, y + 21, 12.5, i === 2 ? "#4a3fd0" : "#7c8394", i === 2 ? 600 : 400);
+    });
+
+    // headline
+    text("Revenue", 268, 108, 13, "#8b93a3", 500);
+    text("¥128,430", 268, 152, 34, "#0f172a", 700);
+    text("▲ 12.4%", 400, 152, 13, "#16a34a", 600);
+    text("vs. last month", 462, 152, 12.5, "#9aa3b2", 400);
+
+    // chart card
+    card(268, 178, 560, 286, 14);
+    text("Daily revenue", 290, 208, 12, "#8b93a3", 500);
+    text("Last 30 days", 290, 226, 11, "#b3bac7");
+    for (let i = 0; i < 4; i++){
+      const y = 254 + i * 46;
+      x.strokeStyle = "#f0f2f7"; x.lineWidth = 1;
+      x.beginPath(); x.moveTo(290, y + .5); x.lineTo(806, y + .5); x.stroke();
+    }
+    const pts = [0.42, 0.55, 0.48, 0.62, 0.58, 0.72, 0.68, 0.84, 0.78, 0.92];
+    const px0 = 290, px1 = 806, py0 = 396, py1 = 258;
+    const coords = pts.map((v, i) => [px0 + i * (px1 - px0) / (pts.length - 1), py0 + (py1 - py0) * -v + (py1 - py0)]);
+    const yAt = v => py0 - (py0 - py1) * (v - 0.3) / 0.7;
+    const line = coords.map((p, i) => [px0 + i * (px1 - px0) / (pts.length - 1), yAt(pts[i])]);
+
+    const g = x.createLinearGradient(0, 250, 0, 400);
+    g.addColorStop(0, "rgba(109,94,252,.22)");
+    g.addColorStop(1, "rgba(109,94,252,0)");
+    x.beginPath(); x.moveTo(line[0][0], 400);
+    line.forEach(p => x.lineTo(p[0], p[1]));
+    x.lineTo(px1, 400); x.closePath();
+    x.fillStyle = g; x.fill();
+
+    x.beginPath();
+    line.forEach((p, i) => i ? x.lineTo(p[0], p[1]) : x.moveTo(p[0], p[1]));
+    x.strokeStyle = ACC; x.lineWidth = 2.6; x.lineJoin = "round"; x.lineCap = "round"; x.stroke();
+    x.beginPath(); x.arc(line[line.length - 1][0], line[line.length - 1][1], 4.5, 0, Math.PI * 2);
+    x.fillStyle = "#fff"; x.fill(); x.strokeStyle = ACC; x.lineWidth = 2.4; x.stroke();
+
+    // right column
+    const rows = [
+      ["Deploy passed", "main · 12s ago", "#16a34a"],
+      ["New signups", "+18 this week", "#6d5efc"],
+      ["Churn", "0.9% · stable", "#f59e0b"]
+    ];
+    rows.forEach((r, i) => {
+      const y = 178 + i * 96;
+      card(848, y, 306, 84, 14);
+      x.fillStyle = r[2] + "1a";
+      rr(x, 866, y + 18, 46, 46, 12); x.fill();
+      x.fillStyle = r[2];
+      rr(x, 881, y + 33, 16, 16, 5); x.fill();
+      text(r[0], 926, y + 36, 13, "#1f2430", 600);
+      text(r[1], 926, y + 55, 11.5, "#9aa3b2");
+    });
+
+    // bottom list
+    text("Recent activity", 268, 508, 13, "#0f172a", 600);
+    const acts = [
+      ["chore: bump dependencies", "2 hours ago"],
+      ["feat: local-first export", "5 hours ago"],
+      ["fix: clipboard paste handler", "yesterday"]
+    ];
+    acts.forEach((a, i) => {
+      const y = 526 + i * 62;
+      card(268, y, 560, 52, 12);
+      x.fillStyle = "#e5e9f5"; x.beginPath(); x.arc(294, y + 26, 10, 0, Math.PI * 2); x.fill();
+      text(a[0], 316, y + 26, 12.5, "#2b3140", 500);
+      text(a[1], 316, y + 43, 11, "#9aa3b2");
+    });
+    return c.toDataURL("image/png");
+  }
+
+  /* ---------------- layout ---------------- */
+  function layout(){
+    const imgs = state.images;
+    if (!imgs.length) return null;
+
+    const OUT = state.outWidth;
+    const K = OUT / 1600;
+    const pad = state.pad * K;
+    const gap = (imgs.length > 1 ? state.gap : 0) * K;
+    const radius = state.radius * K;
+    const chromeH = (state.chrome && imgs.length === 1) ? 40 * K : 0;
+
+    const maxW = OUT - pad * 2;
+    const widest = Math.max(...imgs.map(i => i.w));
+    const s = Math.min(1.4, maxW / widest);
+
+    const sizes = imgs.map(i => ({ w: i.w * s, h: i.h * s }));
+    const cw = Math.max(...sizes.map(z => z.w));
+    const ch = sizes.reduce((a, z) => a + z.h, 0) + gap * (imgs.length - 1);
+
+    let W = cw + pad * 2;
+    let H = ch + chromeH + pad * 2;
+
+    if (state.ratio !== "auto"){
+      const r = parseFloat(state.ratio);
+      if (W / H > r) H = W / r; else W = H * r;
+    }
+
+    W = Math.max(2, Math.round(W));
+    H = Math.max(2, Math.round(H));
+
+    return {
+      W, H, cw, ch, pad, gap, radius, chromeH, sizes,
+      x0: (W - cw) / 2,
+      y0: (H - (ch + chromeH)) / 2,
+      K
+    };
+  }
+
+  /* ---------------- draw ---------------- */
+  function draw(){
+    const L = layout();
+
+    if (!L){
+      canvas.classList.remove("show");
+      emptyEl.classList.remove("hide");
+      sizeChip.textContent = "—";
+      renderThumbs();
+      return;
+    }
+
+    canvas.width = L.W;
+    canvas.height = L.H;
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+    canvas.classList.add("show");
+    emptyEl.classList.add("hide");
+
+    // background
+    ctx.fillStyle = gradientFor(ctx, L.W, L.H);
+    ctx.fillRect(0, 0, L.W, L.H);
+
+    if (state.grain){
+      ctx.save();
+      ctx.globalAlpha = 0.055;
+      ctx.fillStyle = getNoise(ctx);
+      ctx.fillRect(0, 0, L.W, L.H);
+      ctx.restore();
+    }
+
+    // soft vignette for depth
+    const vg = ctx.createRadialGradient(L.W/2, L.H*0.42, Math.min(L.W,L.H)*0.2, L.W/2, L.H*0.5, Math.max(L.W,L.H)*0.78);
+    vg.addColorStop(0, "rgba(0,0,0,0)");
+    vg.addColorStop(1, "rgba(0,0,0,0.13)");
+    ctx.fillStyle = vg;
+    ctx.fillRect(0, 0, L.W, L.H);
+
+    // cards
+    let y = L.y0;
+    state.images.forEach((im, idx) => {
+      const sz = L.sizes[idx];
+      const x = L.x0 + (L.cw - sz.w) / 2;
+      const barH = idx === 0 ? L.chromeH : 0;
+      drawCard(x, y, sz.w, sz.h + barH, L.radius, barH, im, L.K);
+      y += sz.h + L.gap;
+    });
+
+    // watermark
+    if (state.watermark){
+      const dark = colorLum(state.bg.stops[0]) < 0.55;
+      const fs = Math.max(9, Math.round(11 * L.K));
+      ctx.font = `600 ${fs}px ${getComputedStyle(document.body).fontFamily}`;
+      ctx.textAlign = "right";
+      ctx.textBaseline = "alphabetic";
+      ctx.fillStyle = dark ? "rgba(255,255,255,.42)" : "rgba(0,0,0,.34)";
+      ctx.fillText("ShotPolish", L.W - L.pad * 0.75, L.H - L.pad * 0.42);
+    }
+
+    sizeChip.textContent = `${L.W}×${L.H}`;
+    renderThumbs();
+  }
+
+  function drawCard(x, y, w, h, r, barH, im, K){
+    // shadow layers: wide ambient + tight contact
+    const amt = state.shadow / 100;
+    if (amt > 0.01){
+      ctx.save();
+      ctx.shadowColor = `rgba(0,0,0,${0.10 + amt * 0.20})`;
+      ctx.shadowBlur = (18 + amt * 70) * K;
+      ctx.shadowOffsetY = (6 + amt * 26) * K;
+      rr(ctx, x, y, w, h, r);
+      ctx.fillStyle = "#ffffff";
+      ctx.fill();
+      ctx.restore();
+
+      ctx.save();
+      ctx.shadowColor = `rgba(0,0,0,${0.06 + amt * 0.16})`;
+      ctx.shadowBlur = (4 + amt * 12) * K;
+      ctx.shadowOffsetY = (1 + amt * 4) * K;
+      rr(ctx, x, y, w, h, r);
+      ctx.fillStyle = "#ffffff";
+      ctx.fill();
+      ctx.restore();
+    } else {
+      rr(ctx, x, y, w, h, r);
+      ctx.fillStyle = "#ffffff";
+      ctx.fill();
+    }
+
+    // content
+    ctx.save();
+    rr(ctx, x, y, w, h, r);
+    ctx.clip();
+
+    if (barH > 0){
+      const barBg = im.lum < 0.5 ? "#2b2f36" : "#f2f3f5";
+      ctx.fillStyle = barBg;
+      ctx.fillRect(x, y, w, barH);
+
+      const dotR = Math.max(2.8, 6.2 * K);
+      const cy = y + barH / 2;
+      const colors = ["#ff5f57", "#febc2e", "#28c840"];
+      colors.forEach((c, i) => {
+        ctx.beginPath();
+        ctx.arc(x + 22 * K + i * 21 * K, cy, dotR, 0, Math.PI * 2);
+        ctx.fillStyle = c;
+        ctx.fill();
+      });
+
+      ctx.strokeStyle = im.lum < 0.5 ? "rgba(255,255,255,.09)" : "rgba(0,0,0,.09)";
+      ctx.lineWidth = Math.max(1, K);
+      ctx.beginPath();
+      ctx.moveTo(x, y + barH + 0.5);
+      ctx.lineTo(x + w, y + barH + 0.5);
+      ctx.stroke();
+    }
+
+    ctx.drawImage(im.img, x, y + barH, w, h - barH);
+    ctx.restore();
+
+    // hairline border
+    ctx.save();
+    rr(ctx, x + 0.5, y + 0.5, w - 1, h - 1, Math.max(0, r - 0.5));
+    ctx.strokeStyle = "rgba(255,255,255,.12)";
+    ctx.lineWidth = Math.max(1, K);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  /* ---------------- thumbs ---------------- */
+  function renderThumbs(){
+    thumbsEl.innerHTML = "";
+    state.images.forEach((im, i) => {
+      const d = document.createElement("div");
+      d.className = "thumb";
+      const t = document.createElement("img");
+      t.src = im.thumb;
+      t.alt = im.name || ("shot " + (i + 1));
+      const badge = document.createElement("span");
+      badge.className = "idx";
+      badge.textContent = i + 1;
+      const del = document.createElement("button");
+      del.textContent = "×";
+      del.title = "remove";
+      del.onclick = e => { e.stopPropagation(); state.images.splice(i, 1); draw(); };
+      d.onclick = () => { state.images.splice(i, 1); state.images.unshift(im); draw(); };
+      d.append(t, badge, del);
+      thumbsEl.append(d);
+    });
+  }
+
+  /* ---------------- export ---------------- */
+  function ensureImages(){
+    if (!state.images.length){ toast(I18N[lang].empty); return false; }
+    return true;
+  }
+
+  function stamp(){
+    const d = new Date(), p = n => String(n).padStart(2, "0");
+    return `${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
+  }
+
+  function download(){
+    if (!ensureImages()) return;
+    draw();
+    const ext = state.format === "jpeg" ? "jpg" : state.format;
+    canvas.toBlob(blob => {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `shotpolish-${stamp()}.${ext}`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      toast(I18N[lang].exported);
+    }, "image/" + state.format, state.quality);
+  }
+
+  async function copy(){
+    if (!ensureImages()) return;
+    draw();
+    try{
+      const blob = await new Promise(res => canvas.toBlob(res, "image/png"));
+      await navigator.clipboard.write([ new ClipboardItem({ "image/png": blob }) ]);
+      toast(I18N[lang].copied);
+    }catch(e){
+      toast(I18N[lang].copyFail);
+    }
+  }
+
+  /* ---------------- UI bindings ---------------- */
+  const swatches = $("#swatches");
+  PRESETS.forEach(p => {
+    const b = document.createElement("button");
+    b.className = "sw" + (p.stops.length === 1 ? " solid" : "");
+    b.style.background = `linear-gradient(${p.angle}deg, ${p.stops.join(",")})`;
+    b.title = p.id;
+    b.dataset.id = p.id;
+    b.onclick = () => {
+      state.bg = { stops:[...p.stops], angle:p.angle, preset:p.id };
+      $("#angle").value = p.angle;
+      $("#angleVal").textContent = p.angle + "°";
+      markSwatch();
+      draw();
+    };
+    swatches.append(b);
+  });
+  function markSwatch(){
+    swatches.querySelectorAll(".sw").forEach(el => {
+      el.classList.toggle("active", el.dataset.id === state.bg.preset);
+    });
+  }
+
+  $("#angle").oninput = e => {
+    state.bg.angle = +e.target.value;
+    state.bg.preset = null;
+    $("#angleVal").textContent = state.bg.angle + "°";
+    markSwatch();
+    schedule();
+  };
+
+  function bindRange(id, key, suffix){
+    const el = $("#" + id), out = $("#" + id + "Val");
+    el.oninput = e => {
+      state[key] = +e.target.value;
+      out.textContent = state[key] + (suffix || "");
+      schedule();
+    };
+  }
+  bindRange("pad","pad"); bindRange("radius","radius");
+  bindRange("shadow","shadow"); bindRange("gap","gap");
+
+  $("#ratioSeg").onclick = e => {
+    const b = e.target.closest("button"); if (!b) return;
+    state.ratio = b.dataset.ratio;
+    [...e.currentTarget.children].forEach(c => c.classList.toggle("active", c === b));
+    draw();
+  };
+  $("#widthSeg").onclick = e => {
+    const b = e.target.closest("button"); if (!b) return;
+    state.outWidth = +b.dataset.w;
+    [...e.currentTarget.children].forEach(c => c.classList.toggle("active", c === b));
+    draw();
+  };
+  $("#formatSeg").onclick = e => {
+    const b = e.target.closest("button"); if (!b) return;
+    state.format = b.dataset.f;
+    [...e.currentTarget.children].forEach(c => c.classList.toggle("active", c === b));
+  };
+
+  $("#chrome").onchange = e => { state.chrome = e.target.checked; draw(); };
+  $("#grain").onchange = e => { state.grain = e.target.checked; draw(); };
+  $("#watermark").onchange = e => { state.watermark = e.target.checked; draw(); };
+
+  $("#matchBtn").onclick = () => {
+    if (!state.images.length){ toast(I18N[lang].empty); return; }
+    const im = state.images[0];
+    const h = im.hasHue ? im.hue : 220;
+    state.bg = {
+      stops: [`hsl(${h} 78% 62%)`, `hsl(${(h + 42) % 360} 62% 30%)`],
+      angle: 145, preset: null
+    };
+    $("#angle").value = 145;
+    $("#angleVal").textContent = "145°";
+    markSwatch();
+    draw();
+  };
+
+  $("#empty").onclick = e => {
+    if (e.target.tagName === "KBD") return;
+    if (e.target.closest("button") || e.target.closest("p")) return;
+    $("#file").click();
+  };
+  $("#pickBtn").onclick = e => { e.stopPropagation(); $("#file").click(); };
+  $("#file").onchange = e => { addFiles(e.target.files); e.target.value = ""; };
+
+  $("#demoBtn").onclick = e => {
+    e.stopPropagation();
+    const img = new Image();
+    img.onload = () => {
+      state.images = [{ img, w:img.naturalWidth, h:img.naturalHeight, ...analyze(img), name:"demo", thumb:makeThumb(img) }];
+      draw();
+    };
+    img.src = makeDemo();
+  };
+  $("#dlBtn").onclick = download;
+  $("#dlTop").onclick = download;
+  $("#copyBtn").onclick = copy;
+  $("#resetBtn").onclick = () => {
+    state.bg = { stops:["#6EE7FF","#A78BFA"], angle:135, preset:"aurora" };
+    state.pad = 72; state.radius = 18; state.shadow = 45; state.gap = 24;
+    state.ratio = "auto"; state.outWidth = 1600; state.format = "png";
+    state.chrome = true; state.grain = false; state.watermark = true;
+    $("#pad").value = 72; $("#padVal").textContent = "72";
+    $("#radius").value = 18; $("#radiusVal").textContent = "18";
+    $("#shadow").value = 45; $("#shadowVal").textContent = "45";
+    $("#gap").value = 24; $("#gapVal").textContent = "24";
+    $("#angle").value = 135; $("#angleVal").textContent = "135°";
+    $("#chrome").checked = true; $("#grain").checked = false; $("#watermark").checked = true;
+    syncSeg("#ratioSeg", "ratio", "auto");
+    syncSeg("#widthSeg", "w", "1600");
+    syncSeg("#formatSeg", "f", "png");
+    markSwatch();
+    draw();
+  };
+  function syncSeg(sel, attr, val){
+    document.querySelectorAll(sel + " button").forEach(b => {
+      b.classList.toggle("active", b.dataset[attr] === val);
+    });
+  }
+
+  $("#langBtn").onclick = () => {
+    lang = lang === "zh" ? "en" : "zh";
+    applyLang();
+  };
+
+  /* drag & drop */
+  let dragDepth = 0;
+  window.addEventListener("dragenter", e => {
+    e.preventDefault(); dragDepth++;
+    document.body.classList.add("drag-over");
+  });
+  window.addEventListener("dragover", e => e.preventDefault());
+  window.addEventListener("dragleave", e => {
+    dragDepth = Math.max(0, dragDepth - 1);
+    if (!dragDepth) document.body.classList.remove("drag-over");
+  });
+  window.addEventListener("drop", e => {
+    e.preventDefault(); dragDepth = 0;
+    document.body.classList.remove("drag-over");
+    if (e.dataTransfer?.files?.length) addFiles(e.dataTransfer.files);
+  });
+
+  /* paste */
+  window.addEventListener("paste", e => {
+    const items = e.clipboardData?.items;
+    if (!items) return;
+    const files = [];
+    for (const it of items){
+      if (it.kind === "file" && it.type.startsWith("image/")){
+        const f = it.getAsFile();
+        if (f) files.push(f);
+      }
+    }
+    if (files.length){ e.preventDefault(); addFiles(files); }
+  });
+
+  /* keys */
+  window.addEventListener("keydown", e => {
+    const meta = e.metaKey || e.ctrlKey;
+    if (meta && e.key.toLowerCase() === "s"){ e.preventDefault(); download(); }
+    const arrows = { ArrowLeft:-1, ArrowRight:1 };
+    const tag = (e.target.tagName || "").toLowerCase();
+    if (e.key in arrows && tag !== "input" && tag !== "textarea" && tag !== "select"){
+      const segs = ["auto","1","0.75","0.8","1.7778","0.5625"];
+      let i = segs.indexOf(state.ratio);
+      i = (i + arrows[e.key] + segs.length) % segs.length;
+      state.ratio = segs[i];
+      syncSeg("#ratioSeg", "ratio", state.ratio);
+      draw();
+    }
+  });
+
+  /* resize redraw (keeps canvas CSS crisp) */
+  let rafId = 0;
+  function schedule(){
+    cancelAnimationFrame(rafId);
+    rafId = requestAnimationFrame(draw);
+  }
+
+  /* boot */
+  applyLang();
+  markSwatch();
+  renderThumbs();
+})();
+</script>
+</body>
+</html>
